@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FindIt – Lost & Found Board</title>
+  <style>
+    :root {
+      --purple-dark:  #3b1f6e;
+      --purple:       #6c3fc5;
+      --purple-light: #9b6de0;
+      --purple-pale:  #f3eeff;
+      --accent:       #c084fc;
+      --lost:         #ef4444;
+      --found:        #22c55e;
+      --bg:           #f8f5ff;
+      --card:         #ffffff;
+      --text:         #1e1333;
+      --muted:        #7c6a9a;
+      --radius:       14px;
+      --shadow:       0 4px 20px rgba(108,63,197,.12);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── NAV ── */
+    header {
+      background: linear-gradient(135deg, var(--purple-dark), var(--purple));
+      color: #fff;
+      padding: 0 20px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 12px rgba(0,0,0,.25);
+    }
+    .nav-inner {
+      max-width: 1100px;
+      margin: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 62px;
+    }
+    .logo { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.5px; }
+    .logo span { color: var(--accent); }
+    .btn-post {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 10px 22px;
+      border-radius: 50px;
+      font-weight: 700;
+      font-size: .9rem;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s;
+      box-shadow: 0 4px 14px rgba(192,132,252,.4);
+    }
+    .btn-post:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(192,132,252,.5); }
+
+    /* ── HERO ── */
+    .hero {
+      background: linear-gradient(135deg, var(--purple-dark) 0%, var(--purple) 60%, var(--purple-light) 100%);
+      color: #fff;
+      text-align: center;
+      padding: 48px 20px 56px;
+    }
+    .hero h1 { font-size: clamp(1.8rem,5vw,2.8rem); font-weight: 800; margin-bottom: 10px; }
+    .hero p  { font-size: 1.05rem; opacity: .85; max-width: 480px; margin: auto; }
+
+    /* ── MAIN ── */
+    main { max-width: 1100px; margin: auto; padding: 32px 16px 60px; }
+
+    /* ── FILTERS ── */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 28px;
+      align-items: center;
+    }
+    .search-wrap {
+      flex: 1;
+      min-width: 200px;
+      position: relative;
+    }
+    .search-wrap input {
+      width: 100%;
+      padding: 11px 16px 11px 42px;
+      border: 2px solid #e2d9f3;
+      border-radius: 50px;
+      font-size: .95rem;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      transition: border-color .2s;
+    }
+    .search-wrap input:focus { border-color: var(--purple-light); }
+    .search-wrap .search-icon {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      font-size: 1rem; opacity: .5;
+    }
+    .filter-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      padding: 9px 18px;
+      border-radius: 50px;
+      border: 2px solid #e2d9f3;
+      background: #fff;
+      font-size: .85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+      color: var(--muted);
+    }
+    .chip:hover { border-color: var(--purple-light); color: var(--purple); }
+    .chip.active { background: var(--purple); border-color: var(--purple); color: #fff; }
+    .chip.lost-chip.active  { background: var(--lost);  border-color: var(--lost); }
+    .chip.found-chip.active { background: var(--found); border-color: var(--found); }
+
+    /* ── STATS ── */
+    .stats { font-size: .9rem; color: var(--muted); margin-bottom: 20px; }
+    .stats strong { color: var(--purple); }
+
+    /* ── GRID ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .empty {
+      grid-column: 1/-1;
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+      font-size: 1.1rem;
+    }
+    .empty .big { font-size: 3rem; display: block; margin-bottom: 12px; }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform .2s, box-shadow .2s;
+      border: 1px solid #ede5ff;
+    }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 8px 28px rgba(108,63,197,.18); }
+
+    .card-img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+      background: var(--purple-pale);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3.5rem;
+      flex-shrink: 0;
+    }
+    .card-img img { width: 100%; height: 100%; object-fit: cover; }
+
+    .card-body { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+
+    .badge-row { display: flex; gap: 6px; align-items: center; }
+    .badge {
+      font-size: .72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 50px;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+    .badge-lost  { background: #fee2e2; color: var(--lost); }
+    .badge-found { background: #dcfce7; color: #16a34a; }
+    .badge-cat   { background: var(--purple-pale); color: var(--purple); }
+
+    .card-title { font-size: 1.05rem; font-weight: 700; color: var(--text); }
+    .card-meta  { font-size: .82rem; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+    .card-meta span::before { margin-right: 5px; }
+    .card-desc  {
+      font-size: .88rem;
+      color: var(--muted);
+      line-height: 1.55;
+      flex: 1;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-actions { display: flex; gap: 8px; padding: 12px 16px 16px; flex-wrap: wrap; }
+    .btn-mine {
+      flex: 1;
+      padding: 10px;
+      border-radius: 50px;
+      border: none;
+      background: linear-gradient(135deg, var(--purple), var(--purple-light));
+      color: #fff;
+      font-weight: 700;
+      font-size: .85rem;
+      cursor: pointer;
+      transition: opacity .2s, transform .15s;
+    }
+    .btn-mine:hover { opacity: .88; transform: translateY(-1px); }
+    .btn-returned {
+      flex: 1;
+      padding: 10px;
+      border-radius: 50px;
+      border: 2px solid #e2d9f3;
+      background: #fff;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: .85rem;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-returned:hover { border-color: var(--found); color: var(--found); }
+
+    /* ── MODAL BASE ── */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(30,19,51,.55);
+      backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 200;
+      padding: 16px;
+      opacity: 0; pointer-events: none;
+      transition: opacity .25s;
+    }
+    .overlay.show { opacity: 1; pointer-events: all; }
+
+    .modal {
+      background: #fff;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+      transform: translateY(30px);
+      transition: transform .3s;
+    }
+    .overlay.show .modal { transform: translateY(0); }
+
+    .modal-header {
+      padding: 24px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky; top: 0; background: #fff; z-index: 1;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #f0eaff;
+    }
+    .modal-header h2 { font-size: 1.25rem; font-weight: 800; color: var(--purple-dark); }
+    .close-btn {
+      background: var(--purple-pale); border: none; border-radius: 50%;
+      width: 34px; height: 34px; cursor: pointer; font-size: 1.1rem;
+      display: flex; align-items: center; justify-content: center; color: var(--purple);
+      transition: background .2s;
+    }
+    .close-btn:hover { background: #e2d9f3; }
+
+    .modal-body { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+
+    /* ── FORM ── */
+    .form-row { display: flex; gap: 12px; }
+    .form-row .field { flex: 1; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: .85rem; font-weight: 600; color: var(--purple-dark); }
+    .field input,
+    .field select,
+    .field textarea {
+      padding: 11px 14px;
+      border: 2px solid #e2d9f3;
+      border-radius: 10px;
+      font-size: .9rem;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+      transition: border-color .2s;
+      width: 100%;
+    }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus { border-color: var(--purple-light); }
+    .field textarea { resize: vertical; min-height: 80px; }
+
+    .type-toggle { display: flex; gap: 10px; }
+    .type-btn {
+      flex: 1; padding: 11px; border-radius: 10px; border: 2px solid #e2d9f3;
+      font-weight: 700; font-size: .9rem; cursor: pointer; background: #fff;
+      transition: all .2s; color: var(--muted);
+    }
+    .type-btn.lost-sel  { border-color: var(--lost);  background: #fee2e2; color: var(--lost); }
+    .type-btn.found-sel { border-color: var(--found); background: #dcfce7; color: #16a34a; }
+
+    .upload-area {
+      border: 2px dashed #cdb8f0;
+      border-radius: 10px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: background .2s, border-color .2s;
+      color: var(--muted);
+      font-size: .9rem;
+      position: relative;
+    }
+    .upload-area:hover { background: var(--purple-pale); border-color: var(--purple-light); }
+    .upload-area input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+    .upload-area .upload-icon { font-size: 2rem; display: block; margin-bottom: 6px; }
+    #photo-preview { width: 100%; border-radius: 10px; margin-top: 10px; display: none; }
+
+    .btn-submit {
+      width: 100%; padding: 14px; border-radius: 50px; border: none;
+      background: linear-gradient(135deg, var(--purple-dark), var(--purple));
+      color: #fff; font-weight: 800; font-size: 1rem; cursor: pointer;
+      transition: opacity .2s, transform .15s;
+      box-shadow: 0 6px 20px rgba(108,63,197,.3);
+    }
+    .btn-submit:hover { opacity: .9; transform: translateY(-1px); }
+
+    /* ── SAFE POPUP ── */
+    .popup-box {
+      text-align: center;
+      padding: 10px 0 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .popup-icon { font-size: 3.5rem; }
+    .popup-box h3 { font-size: 1.3rem; font-weight: 800; color: var(--purple-dark); }
+    .popup-box p  { font-size: .93rem; color: var(--muted); line-height: 1.6; max-width: 340px; }
+    .popup-box .contact-box {
+      background: var(--purple-pale);
+      border: 1px solid #ddd3f8;
+      border-radius: 12px;
+      padding: 14px 20px;
+      font-size: .9rem;
+      color: var(--purple-dark);
+      width: 100%;
+      text-align: left;
+    }
+    .popup-box .contact-box strong { display: block; margin-bottom: 4px; color: var(--purple); }
+    .contact-steps { list-style: none; display: flex; flex-direction: column; gap: 8px; width: 100%; }
+    .contact-steps li {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: .88rem; color: var(--muted); line-height: 1.5;
+    }
+    .contact-steps li .step-num {
+      background: var(--purple); color: #fff;
+      border-radius: 50%; width: 22px; height: 22px; min-width: 22px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .75rem; font-weight: 700; margin-top: 1px;
+    }
+    .btn-ok {
+      padding: 12px 40px; border-radius: 50px; border: none;
+      background: linear-gradient(135deg, var(--purple-dark), var(--purple));
+      color: #fff; font-weight: 700; font-size: .95rem; cursor: pointer;
+      transition: opacity .2s;
+    }
+    .btn-ok:hover { opacity: .88; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: var(--purple-dark); color: #fff;
+      padding: 13px 24px; border-radius: 50px;
+      font-size: .9rem; font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0,0,0,.2);
+      z-index: 999;
+      transition: transform .35s cubic-bezier(.34,1.56,.64,1), opacity .35s;
+      opacity: 0;
+      white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 540px) {
+      .form-row { flex-direction: column; }
+      .hero h1  { font-size: 1.7rem; }
+    }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cdb8f0; border-radius: 10px; }
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="nav-inner">
+    <div class="logo">Find<span>It</span> 🔍</div>
+    <button class="btn-post" onclick="openPostModal()">+ Post Item</button>
+  </div>
+</header>
+
+<!-- ── HERO ── -->
+<div class="hero">
+  <h1>Lost Something? Found Something?</h1>
+  <p>Post it here and help reunite items with their owners in your community.</p>
+</div>
+
+<!-- ── MAIN ── -->
+<main>
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Search items…" oninput="renderItems()" />
+    </div>
+    <div class="filter-group">
+      <button class="chip active"      data-type="all"   onclick="setTypeFilter(this)">All</button>
+      <button class="chip lost-chip"   data-type="lost"  onclick="setTypeFilter(this)">🔴 Lost</button>
+      <button class="chip found-chip"  data-type="found" onclick="setTypeFilter(this)">🟢 Found</button>
+    </div>
+    <div class="filter-group" id="catFilters"></div>
+  </div>
+  <p class="stats" id="stats"></p>
+  <div class="grid" id="grid"></div>
+</main>
+
+<!-- ── POST MODAL ── -->
+<div class="overlay" id="postOverlay" onclick="closeIfBg(event,'postOverlay')">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>📋 Post an Item</h2>
+      <button class="close-btn" onclick="closeModal('postOverlay')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Type</label>
+        <div class="type-toggle">
+          <button class="type-btn lost-sel" id="btn-lost"  onclick="selectType('lost')">🔴 Lost</button>
+          <button class="type-btn"          id="btn-found" onclick="selectType('found')">🟢 Found</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-name">Item Name *</label>
+        <input id="f-name" type="text" placeholder="e.g. Blue Backpack" />
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="f-cat">Category *</label>
+          <select id="f-cat">
+            <option value="">Select…</option>
+            <option>Bags & Wallets</option>
+            <option>Electronics</option>
+            <option>Clothing</option>
+            <option>Keys</option>
+            <option>Jewelry</option>
+            <option>Documents</option>
+            <option>Pets</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-when">Date *</label>
+          <input id="f-when" type="date" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-where">Location *</label>
+        <input id="f-where" type="text" placeholder="e.g. Central Park, NYC" />
+      </div>
+      <div class="field">
+        <label for="f-desc">Description</label>
+        <textarea id="f-desc" placeholder="Colour, markings, any identifying details…"></textarea>
+      </div>
+      <div class="field">
+        <label for="f-contact">Your Name / Contact Info (kept private)</label>
+        <input id="f-contact" type="text" placeholder="e.g. Alex – alex@email.com" />
+      </div>
+      <div class="field">
+        <label>Photo (optional)</label>
+        <div class="upload-area">
+          <span class="upload-icon">📷</span>
+          Click or drag to upload a photo
+          <input type="file" id="f-photo" accept="image/*" onchange="previewPhoto(event)" />
+        </div>
+        <img id="photo-preview" alt="Preview" />
+      </div>
+      <button class="btn-submit" onclick="submitItem()">Post Item</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── CLAIM MODAL ── -->
+<div class="overlay" id="claimOverlay" onclick="closeIfBg(event,'claimOverlay')">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>🙋 Claim Item</h2>
+      <button class="close-btn" onclick="closeModal('claimOverlay')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="popup-box">
+        <div class="popup-icon">🔒</div>
+        <h3>Your privacy is protected</h3>
+        <p>Contact details are never shown publicly. Follow these steps to safely connect with the poster:</p>
+        <div class="contact-box">
+          <strong>📌 Item: <span id="claim-item-name">—</span></strong>
+          <span id="claim-item-where" style="font-size:.85rem;color:var(--muted)"></span>
+        </div>
+        <ul class="contact-steps">
+          <li>
+            <span class="step-num">1</span>
+            Visit the location where this item was posted / found and ask the site administrator.
+          </li>
+          <li>
+            <span class="step-num">2</span>
+            Alternatively, use the <strong>Report</strong> button on this board so a moderator can pass your message along to the poster.
+          </li>
+          <li>
+            <span class="step-num">3</span>
+            Be ready to describe a unique detail only the true owner would know, to verify your claim.
+          </li>
+        </ul>
+        <button class="btn-ok" onclick="closeModal('claimOverlay')">Got it, thanks!</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div class="toast" id="toast"></div>
+
+<script>
+  /* ═══════════════════════════════════════════
+     DATA
+  ═══════════════════════════════════════════ */
+  const SAMPLE_ITEMS = [
+    {
+      id: 's1',
+      type: 'lost',
+      name: 'Black Leather Wallet',
+      category: 'Bags & Wallets',
+      where: 'City Mall, Food Court',
+      when: '2026-11-28',
+      desc: 'Black bifold leather wallet with a small star keychain attached. Contains cards and a family photo.',
+      contact: 'Jordan – jordan@email.com',
+      photo: '',
+      returned: false
+    },
+    {
+      id: 's2',
+      type: 'found',
+      name: 'AirPods Pro (White Case)',
+      category: 'Electronics',
+      where: 'Riverside Park, Main Bench',
+      when: '2026-12-01',
+      desc: 'Found a pair of AirPods Pro in a white charging case near the main bench. Handed to park security.',
+      contact: 'Sam – 555-0192',
+      photo: '',
+      returned: false
+    },
+    {
+      id: 's3',
+      type: 'lost',
+      name: 'Orange Tabby Cat – Mochi',
+      category: 'Pets',
+      where: 'Elm Street Neighbourhood',
+      when: '2026-12-02',
+      desc: 'Missing since Tuesday evening. Orange tabby, male, neutered, wearing a blue collar with a bell. Very friendly.',
+      contact: 'Riley – riley@email.com',
+      photo: '',
+      returned: false
+    }
+  ];
+
+  const CATEGORY_ICONS = {
+    'Bags & Wallets': '👜', 'Electronics': '📱', 'Clothing': '👕',
+    'Keys': '🔑', 'Jewelry': '💍', 'Documents': '📄',
+    'Pets': '🐾', 'Other': '📦'
+  };
+
+  let items = [];
+  let activeType = 'all';
+  let activeCat  = 'all';
+  let formType   = 'lost';
+  let photoDB64  = '';
+
+  function loadItems() {
+    const stored = localStorage.getItem('findit_items');
+    if (stored) {
+      items = JSON.parse(stored);
+      // merge samples if they don't exist
+      SAMPLE_ITEMS.forEach(s => {
+        if (!items.find(i => i.id === s.id)) items.unshift(s);
+      });
+    } else {
+      items = [...SAMPLE_ITEMS];
+    }
+    save();
+  }
+
+  function save() {
+    localStorage.setItem('findit_items', JSON.stringify(items));
+  }
+
+  /* ═══════════════════════════════════════════
+     FILTERS
+  ═══════════════════════════════════════════ */
+  function setTypeFilter(btn) {
+    activeType = btn.dataset.type;
+    document.querySelectorAll('[data-type]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderItems();
+  }
+
+  function setCatFilter(btn) {
+    activeCat = btn.dataset.cat;
+    document.querySelectorAll('[data-cat]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderItems();
+  }
+
+  function buildCatFilters() {
+    const cats = [...new Set(items.filter(i => !i.returned).map(i => i.category))];
+    const wrap = document.getElementById('catFilters');
+    wrap.innerHTML = '';
+    const all = document.createElement('button');
+    all.className = 'chip' + (activeCat === 'all' ? ' active' : '');
+    all.dataset.cat = 'all';
+    all.textContent = 'All Categories';
+    all.onclick = () => setCatFilter(all);
+    wrap.appendChild(all);
+    cats.forEach(cat => {
+      const btn = document.createElement('button');
+      btn.className = 'chip' + (activeCat === cat ? ' active' : '');
+      btn.dataset.cat = cat;
+      btn.textContent = (CATEGORY_ICONS[cat] || '📦') + ' ' + cat;
+      btn.onclick = () => setCatFilter(btn);
+      wrap.appendChild(btn);
+    });
+  }
+
+  /* ═══════════════════════════════════════════
+     RENDER
+  ═══════════════════════════════════════════ */
+  function renderItems() {
+    const q = document.getElementById('searchInput').value.toLowerCase().trim();
+    const visible = items.filter(item => {
+      if (item.returned) return false;
+      if (activeType !== 'all' && item.type !== activeType) return false;
+      if (activeCat  !== 'all' && item.category !== activeCat) return false;
+      if (q) {
+        const hay = `${item.name} ${item.category} ${item.where} ${item.desc}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    buildCatFilters();
+
+    document.getElementById('stats').innerHTML =
+      `Showing <strong>${visible.length}</strong> item${visible.length !== 1 ? 's' : ''}`;
+
+    const grid = document.getElementById('grid');
+    if (visible.length === 0) {
+      grid.innerHTML = `<div class="empty"><span class="big">🔍</span>No items match your search.</div>`;
+      return;
+    }
+
+    grid.innerHTML = visible.map(item => cardHTML(item)).join('');
+  }
+
+  function cardHTML(item) {
+    const icon = CATEGORY_ICONS[item.category] || '📦';
+    const imgContent = item.photo
+      ? `<img src="${item.photo}" alt="${item.name}" />`
+      : icon;
+
+    const dateStr = item.when ? new Date(item.when + 'T00:00:00').toLocaleDateString('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric'
+    }) : '';
+
+    return `
+      <div class="card" id="card-${item.id}">
+        <div class="card-img">${imgContent}</div>
+        <div class="card-body">
+          <div class="badge-row">
+            <span class="badge badge-${item.type}">${item.type === 'lost' ? '🔴 Lost' : '🟢 Found'}</span>
+            <span class="badge badge-cat">${icon} ${item.category}</span>
+          </div>
+          <div class="card-title">${escHtml(item.name)}</div>
+          <div class="card-meta">
+            <span>📍 ${escHtml(item.where)}</span>
+            ${dateStr ? `<span>📅 ${dateStr}</span>` : ''}
+          </div>
+          <div class="card-desc">${escHtml(item.desc)}</div>
+        </div>
+        <div class="card-actions">
+          <button class="btn-mine" onclick="openClaimModal('${item.id}')">🙋 This is Mine</button>
+          <button class="btn-returned" onclick="markReturned('${item.id}')">✅ Mark as Returned</button>
+        </div>
+      </div>`;
+  }
+
+  /* ═══════════════════════════════════════════
+     ACTIONS
+  ═══════════════════════════════════════════ */
+  function markReturned(id) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    if (!confirm(`Mark "${item.name}" as returned and hide it from the board?`)) return;
+    item.returned = true;
+    save();
+    // fade out card
+    const card = document.getElementById('card-' + id);
+    if (card) {
+      card.style.transition = 'opacity .4s, transform .4s';
+      card.style.opacity = '0';
+      card.style.transform = 'scale(.95)';
+      setTimeout(() => renderItems(), 420);
+    }
+    showToast('🎉 Item marked as returned!');
+  }
+
+  function openClaimModal(id) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    document.getElementById('claim-item-name').textContent  = item.name;
+    document.getElementById('claim-item-where').textContent = '📍 ' + item.where;
+    openModal('claimOverlay');
+  }
+
+  /* ═══════════════════════════════════════════
+     POST FORM
+  ═══════════════════════════════════════════ */
+  function selectType(t) {
+    formType = t;
+    document.getElementById('btn-lost').className  = 'type-btn' + (t === 'lost'  ? ' lost-sel'  : '');
+    document.getElementById('btn-found').className = 'type-btn' + (t === 'found' ? ' found-sel' : '');
+  }
+
+  function previewPhoto(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      photoDB64 = ev.target.result;
+      const prev = document.getElementById('photo-preview');
+      prev.src = photoDB64;
+      prev.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function submitItem() {
+    const name  = document.getElementById('f-name').value.trim();
+    const cat   = document.getElementById('f-cat').value;
+    const when  = document.getElementById('f-when').value;
+    const where = document.getElementById('f-where').value.trim();
+    const desc  = document.getElementById('f-desc').value.trim();
+    const contact = document.getElementById('f-contact').value.trim();
+
+    if (!name || !cat || !when || !where) {
+      showToast('⚠️ Please fill in all required fields.');
+      return;
+    }
+
+    const newItem = {
+      id: 'item_' + Date.now(),
+      type: formType,
+      name, category: cat, where, when, desc, contact,
+      photo: photoDB64,
+      returned: false
+    };
+
+    items.unshift(newItem);
+    save();
+    closeModal('postOverlay');
+    resetForm();
+    renderItems();
+    showToast('✅ Item posted successfully!');
+  }
+
+  function resetForm() {
+    ['f-name','f-where','f-desc','f-contact'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('f-cat').value  = '';
+    document.getElementById('f-when').value = '';
+    document.getElementById('photo-preview').style.display = 'none';
+    photoDB64 = '';
+    selectType('lost');
+  }
+
+  /* ═══════════════════════════════════════════
+     MODAL HELPERS
+  ═══════════════════════════════════════════ */
+  function openPostModal() { openModal('postOverlay'); }
+  function openModal(id)   { document.getElementById(id).classList.add('show'); document.body.style.overflow = 'hidden'; }
+  function closeModal(id)  { document.getElementById(id).classList.remove('show'); document.body.style.overflow = ''; }
+  function closeIfBg(e, id){ if (e.target.id === id) closeModal(id); }
+
+  /* ═══════════════════════════════════════════
+     TOAST
+  ═══════════════════════════════════════════ */
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  /* ═══════════════════════════════════════════
+     UTILS
+  ═══════════════════════════════════════════ */
+  function escHtml(s) {
+    return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // Set today as default date
+  document.getElementById('f-when').value = new Date().toISOString().split('T')[0];
+
+  // Boot
+  loadItems();
+  renderItems();
+</script>
+</body>
+</html>
